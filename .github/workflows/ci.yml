@@ -27,7 +27,8 @@ jobs:
           name: zertwacht-nupkg
           path: nupkg/*.nupkg
 
-  # Dogfooding: my own site must have a healthy certificate (fails 30 days before expiry).
+  # Dogfooding: my own site must have a healthy certificate. Fails when it is critical (under 7 days left or any
+  # real problem). A plain "expires in under 30 days" warning is only shown in the log: GitHub renews that certificate itself.
   monitor-portfolio:
     needs: build-test
     runs-on: ubuntu-latest
@@ -36,7 +37,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
-      - run: dotnet run --project src/Zertwacht.Cli -c Release -- karicamar.github.io --fail-on warning --format markdown
+      - run: dotnet run --project src/Zertwacht.Cli -c Release -- karicamar.github.io --fail-on critical --format markdown
 
   # The badssl.com test endpoints: every broken certificate must be detected.
   demo:
@@ -59,5 +60,6 @@ jobs:
                            "self-signed.badssl.com": "self-signed", "incomplete-chain.badssl.com": "untrusted-chain" };
             let ok = true;
             for (const [t, c] of Object.entries(want)) { const got = codes(t); console.log(t, got); if (!got.includes(c)) ok = false; }
-            if (codes("badssl.com:").length || codes("karicamar.github.io").length) ok = false;
+            const real = t => codes(t).filter(c => c !== "expires-soon");
+            if (real("badssl.com:").length || real("karicamar.github.io").length) ok = false;
             process.exit(ok ? 0 : 1);'
